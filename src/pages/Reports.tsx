@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 import client from '../api/client'
 import type { Batch } from '../api/types'
+import ForecastCards from '../components/ForecastCards'
+import type { ForecastSummary } from '../api/types'
+import { formatPeso } from '../utils/currency'
+import { toLocalDateString } from '../utils/date'
 
-const TABS = ['Batches', 'Sales', 'Expenses', 'Feed', 'Financial', 'DTI Evidence', 'Detailed PDF Report'] as const
+const TABS = ['Batches', 'Sales', 'Expenses', 'Feed', 'Financial', 'Forecast', 'Detailed PDF Report'] as const
 type Tab = (typeof TABS)[number]
 
 export default function Reports() {
@@ -28,7 +32,7 @@ export default function Reports() {
       {tab === 'Expenses' && <DateRangeReport endpoint="/reports/expenses" render={ExpensesReport} />}
       {tab === 'Feed' && <DateRangeReport endpoint="/reports/feed" render={FeedReport} />}
       {tab === 'Financial' && <DateRangeReport endpoint="/reports/financial" render={FinancialReport} />}
-      {tab === 'DTI Evidence' && <DtiEvidenceReport />}
+      {tab === 'Forecast' && <ForecastReport />}
       {tab === 'Detailed PDF Report' && <DetailedPdfReport />}
     </div>
   )
@@ -59,9 +63,9 @@ function BatchesReport() {
                 <td className="px-4 py-2">{b.status}</td>
                 <td className="px-4 py-2">{b.mortality_rate}%</td>
                 <td className="px-4 py-2">{b.fcr > 0 ? b.fcr : '—'}</td>
-                <td className="px-4 py-2">₱{b.total_revenue.toLocaleString()}</td>
-                <td className="px-4 py-2">₱{b.total_cost.toLocaleString()}</td>
-                <td className={`px-4 py-2 ${b.gross_margin < 0 ? 'text-red-600' : 'text-green-600'}`}>₱{b.gross_margin.toLocaleString()}</td>
+                <td className="px-4 py-2">{formatPeso(b.total_revenue)}</td>
+                <td className="px-4 py-2">{formatPeso(b.total_cost)}</td>
+                <td className={`px-4 py-2 ${b.gross_margin < 0 ? 'text-red-600' : 'text-green-600'}`}>{formatPeso(b.gross_margin)}</td>
               </tr>
             ))
           )}
@@ -72,8 +76,8 @@ function BatchesReport() {
 }
 
 function DateRangeReport({ endpoint, render: Render }: { endpoint: string; render: (data: any) => React.ReactElement }) {
-  const [from, setFrom] = useState(() => new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10))
-  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10))
+  const [from, setFrom] = useState(() => toLocalDateString(new Date(Date.now() - 90 * 86400000)))
+  const [to, setTo] = useState(() => toLocalDateString(new Date()))
   const [data, setData] = useState<any>(null)
 
   function load() {
@@ -104,17 +108,17 @@ function SalesReport({ total_revenue, total_orders, by_product, by_customer, dai
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-4">
-        <Stat label="Total Revenue" value={`₱${total_revenue.toLocaleString()}`} />
+        <Stat label="Total Revenue" value={formatPeso(total_revenue)} />
         <Stat label="Total Orders" value={total_orders} />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Table title="By Product" rows={Object.entries(by_product)} cols={['Product', 'Orders', 'Revenue']}
-          render={([k, v]: any) => [k, v.count, `₱${v.revenue.toLocaleString()}`]} />
+          render={([k, v]: any) => [k, v.count, formatPeso(v.revenue)]} />
         <Table title="By Customer" rows={by_customer} cols={['Customer', 'Orders', 'Revenue']}
-          render={(v: any) => [v.customer, v.orders, `₱${v.revenue.toLocaleString()}`]} />
+          render={(v: any) => [v.customer, v.orders, formatPeso(v.revenue)]} />
       </div>
       <Table title="Daily Revenue" rows={Object.entries(daily)} cols={['Date', 'Revenue']}
-        render={([k, v]: any) => [k, `₱${Number(v).toLocaleString()}`]} />
+        render={([k, v]: any) => [k, formatPeso(Number(v))]} />
     </div>
   )
 }
@@ -122,15 +126,15 @@ function SalesReport({ total_revenue, total_orders, by_product, by_customer, dai
 function ExpensesReport({ total_expenses, by_category, by_month, by_batch }: any) {
   return (
     <div className="space-y-4">
-      <Stat label="Total Expenses" value={`₱${total_expenses.toLocaleString()}`} />
+      <Stat label="Total Expenses" value={formatPeso(total_expenses)} />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Table title="By Category" rows={Object.entries(by_category)} cols={['Category', 'Total']}
-          render={([k, v]: any) => [k, `₱${Number(v).toLocaleString()}`]} />
+          render={([k, v]: any) => [k, formatPeso(Number(v))]} />
         <Table title="By Month" rows={Object.entries(by_month)} cols={['Month', 'Total']}
-          render={([k, v]: any) => [k, `₱${Number(v).toLocaleString()}`]} />
+          render={([k, v]: any) => [k, formatPeso(Number(v))]} />
       </div>
       <Table title="By Batch" rows={by_batch} cols={['Batch', 'Total']}
-        render={(v: any) => [v.batch, `₱${v.total.toLocaleString()}`]} />
+        render={(v: any) => [v.batch, formatPeso(v.total)]} />
     </div>
   )
 }
@@ -140,12 +144,12 @@ function FeedReport({ total_kg, total_cost, by_type, by_batch }: any) {
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-4">
         <Stat label="Total Feed" value={`${total_kg} kg`} />
-        <Stat label="Total Cost" value={`₱${total_cost.toLocaleString()}`} />
+        <Stat label="Total Cost" value={formatPeso(total_cost)} />
       </div>
       <Table title="By Type" rows={Object.entries(by_type)} cols={['Type', 'Sacks', 'Kg', 'Cost']}
-        render={([k, v]: any) => [k, v.sacks, v.kg, `₱${v.cost.toLocaleString()}`]} />
+        render={([k, v]: any) => [k, v.sacks, v.kg, formatPeso(v.cost)]} />
       <Table title="By Batch" rows={by_batch} cols={['Batch', 'Kg', 'Cost', 'FCR']}
-        render={(v: any) => [v.batch, v.kg, `₱${v.cost.toLocaleString()}`, v.fcr]} />
+        render={(v: any) => [v.batch, v.kg, formatPeso(v.cost), v.fcr]} />
     </div>
   )
 }
@@ -153,67 +157,114 @@ function FeedReport({ total_kg, total_cost, by_type, by_batch }: any) {
 function FinancialReport({ revenue, expenses, profit, margin_pct }: any) {
   return (
     <div className="grid grid-cols-2 gap-4">
-      <Stat label="Revenue" value={`₱${revenue.toLocaleString()}`} />
-      <Stat label="Expenses" value={`₱${expenses.toLocaleString()}`} />
-      <Stat label="Profit" value={`₱${profit.toLocaleString()}`} warn={profit < 0} />
+      <Stat label="Revenue" value={formatPeso(revenue)} />
+      <Stat label="Expenses" value={formatPeso(expenses)} />
+      <Stat label="Profit" value={formatPeso(profit)} warn={profit < 0} />
       <Stat label="Margin" value={`${margin_pct}%`} />
     </div>
   )
 }
 
-function DtiEvidenceReport() {
-  const [from, setFrom] = useState(() => new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10))
-  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10))
-  const [data, setData] = useState<any>(null)
-  const [printing, setPrinting] = useState(false)
+function ForecastReport() {
+  const [days, setDays] = useState(30)
+  const [data, setData] = useState<ForecastSummary | null>(null)
 
   function load() {
-    client.get('/reports/dti-evidence', { params: { from, to } }).then((res) => setData(res.data))
+    client.get<ForecastSummary>('/reports/forecast', { params: { days } }).then((res) => setData(res.data))
   }
 
-  useEffect(load, [])
-
-  async function handlePrint() {
-    setPrinting(true)
-    try {
-      const res = await client.get('/reports/dti-evidence/print', { params: { from, to } })
-      const win = window.open('', '_blank')
-      if (win) {
-        win.document.open()
-        win.document.write(res.data.html)
-        win.document.close()
-        win.focus()
-        win.print()
-      }
-    } finally {
-      setPrinting(false)
-    }
-  }
+  useEffect(load, [days])
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-3 items-end bg-white p-4 rounded-lg shadow-sm">
         <div>
-          <label className="block text-xs text-gray-500 mb-1">From</label>
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-md border-gray-300 text-sm" />
-        </div>
-        <div>
-          <label className="block text-xs text-gray-500 mb-1">To</label>
-          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-md border-gray-300 text-sm" />
+          <label className="block text-xs text-gray-500 mb-1">Forecast window (days)</label>
+          <input type="number" min={7} max={120} value={days} onChange={(e) => setDays(Number(e.target.value))} className="rounded-md border-gray-300 text-sm" />
         </div>
         <button onClick={load} className="px-4 py-2 bg-gray-100 text-sm rounded-md hover:bg-gray-200">Apply</button>
-        <button onClick={handlePrint} disabled={printing} className="px-4 py-2 bg-gray-800 text-white text-sm rounded-md hover:bg-gray-700 disabled:opacity-50">
-          {printing ? 'Preparing…' : 'Print / Save as PDF'}
-        </button>
       </div>
-      {data ? <DtiReport {...data} /> : <div className="text-gray-400">Loading…</div>}
+
+      {!data ? (
+        <div className="text-gray-400">Loading…</div>
+      ) : (
+        <>
+          <p className="text-xs text-gray-500">
+            Predictions use recorded sales, pending orders, the active flock and the planning defaults below. They are estimates for planning, not guarantees.
+          </p>
+          <ForecastCards cards={data.cards} />
+
+          <div className="bg-white shadow-sm rounded-lg overflow-x-auto">
+            <div className="p-4 border-b flex justify-between items-center flex-wrap gap-2">
+              <div>
+                <h3 className="font-medium text-gray-800">Batch Projections</h3>
+                <p className="text-xs text-gray-400">Projected value of the active flock when it reaches target market age.</p>
+              </div>
+              <div className="text-xs text-gray-400 text-right">
+                Current flock value: {formatPeso(data.flock.current_value)}
+                <br />
+                At market age: {formatPeso(data.flock.projected_harvest_value)}
+              </div>
+            </div>
+            <table className="min-w-full text-sm">
+              <thead className="bg-gray-50 text-gray-500 text-left">
+                <tr>
+                  <th className="px-4 py-2">Batch</th>
+                  <th className="px-4 py-2">Status</th>
+                  <th className="px-4 py-2">Age</th>
+                  <th className="px-4 py-2">Est. Market</th>
+                  <th className="px-4 py-2">Weight Now</th>
+                  <th className="px-4 py-2">Proj. Weight</th>
+                  <th className="px-4 py-2">Value Now</th>
+                  <th className="px-4 py-2">Proj. Value</th>
+                  <th className="px-4 py-2">Growth</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {data.batch_forecasts.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="px-4 py-6 text-center text-gray-400">No active batches to project.</td>
+                  </tr>
+                ) : (
+                  data.batch_forecasts.map((b) => {
+                    const up = b.growth_direction === 'up'
+                    const down = b.growth_direction === 'down'
+                    return (
+                      <tr key={b.batch_id}>
+                        <td className="px-4 py-2">{b.batch_code}</td>
+                        <td className="px-4 py-2">{b.status}</td>
+                        <td className="px-4 py-2">{b.age_days ?? '—'} d</td>
+                        <td className="px-4 py-2">{b.est_market_date ?? '—'}</td>
+                        <td className="px-4 py-2">{b.current_weight_kg} kg</td>
+                        <td className="px-4 py-2">{b.projected_weight_kg} kg</td>
+                        <td className="px-4 py-2">{formatPeso(b.current_value)}</td>
+                        <td className="px-4 py-2">{formatPeso(b.projected_value)}</td>
+                        <td className={`px-4 py-2 font-semibold ${up ? 'text-green-600' : down ? 'text-red-600' : 'text-gray-500'}`}>
+                          {up ? '▲' : down ? '▼' : '—'} {Math.abs(b.growth_pct).toFixed(2)}%
+                        </td>
+                      </tr>
+                    )
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="bg-white shadow-sm rounded-lg p-4 text-xs text-gray-500">
+            <div className="font-medium text-gray-700 mb-1">Assumptions used</div>
+            Target market age: {data.assumptions.target_market_age_days} days ·
+            Target average weight: {data.assumptions.target_average_weight_kg} kg ·
+            Live selling price: {formatPeso(data.assumptions.live_price_per_kg)}/kg
+          </div>
+        </>
+      )}
     </div>
   )
 }
 
 function DetailedPdfReport() {
-  const [from, setFrom] = useState(() => new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10))
-  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10))
+  const [from, setFrom] = useState(() => toLocalDateString(new Date(Date.now() - 90 * 86400000)))
+  const [to, setTo] = useState(() => toLocalDateString(new Date()))
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState('')
 
@@ -268,37 +319,6 @@ function DetailedPdfReport() {
           </button>
         </div>
         {error && <p className="text-xs text-red-600 mt-2">{error}</p>}
-      </div>
-    </div>
-  )
-}
-
-function DtiReport(data: any) {
-  const items: [string, string | number][] = [
-    ['Completed Batches', data.completed_batch_count],
-    ['Total Birds Raised', data.total_birds_raised],
-    ['Total Birds Sold', data.total_birds_sold],
-    ['Avg. Mortality', `${data.avg_mortality}%`],
-    ['Avg. Market Weight', `${data.avg_weight} kg`],
-    ['Total Revenue', `₱${data.revenue.toLocaleString()}`],
-    ['Avg. Revenue/Batch', `₱${data.avg_revenue_per_batch.toLocaleString()}`],
-    ['Total Expenses', `₱${data.expense_total.toLocaleString()}`],
-    ['Avg. Margin', `${data.avg_margin_pct}%`],
-    ['Active Customers', data.customer_count],
-    ['Recurring Customers', data.recurring_customers],
-  ]
-  return (
-    <div className="bg-white shadow-sm rounded-lg p-6">
-      <p className="text-xs text-gray-400 mb-4">
-        All figures below are drawn directly from system records for {data.from} – {data.to}.
-      </p>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
-        {items.map(([label, value]) => (
-          <div key={label}>
-            <div className="text-xs text-gray-500">{label}</div>
-            <div className="text-lg font-semibold">{value}</div>
-          </div>
-        ))}
       </div>
     </div>
   )

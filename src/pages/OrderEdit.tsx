@@ -14,6 +14,7 @@ export default function OrderEdit() {
       const o: Order = res.data.data
       setInitial({
         customer_id: String(o.customer.id),
+        batch_id: o.batch_id !== null ? String(o.batch_id) : '',
         order_date: o.order_date,
         product_type: o.product_type,
         quantity: String(o.quantity),

@@ -8,6 +8,8 @@ import { useDistinctValues } from '../hooks/useDistinctValues'
 import Pagination from '../components/Pagination'
 import ImportExportBar from '../components/ImportExportBar'
 import SuggestInput from '../components/SuggestInput'
+import { formatPeso } from '../utils/currency'
+import { toLocalDateString } from '../utils/date'
 
 export default function FeedList() {
   const { can } = useAuth()
@@ -18,6 +20,25 @@ export default function FeedList() {
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
+  const [editing, setEditing] = useState<FeedPurchase | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const canManage = can('feed.manage')
+
+  async function handleDelete(p: FeedPurchase) {
+    const used = Math.round((p.quantity_sacks - p.remaining_quantity_sacks) * 100) / 100
+    if (used > 0) {
+      setActionError(`This purchase can't be deleted: ${used} sacks were already used from it. Edit it instead.`)
+      return
+    }
+    if (!window.confirm(`Delete the ${p.feed_type} purchase from ${p.purchase_date.slice(0, 10)}?`)) return
+    setActionError(null)
+    try {
+      await client.delete(`/feed/${p.id}`)
+      reload()
+    } catch (err: any) {
+      setActionError(err.response?.data?.message ?? 'Failed to delete purchase.')
+    }
+  }
   const debouncedSearch = useDebouncedValue(search)
 
   useEffect(() => setPage(1), [feedType, debouncedSearch])
@@ -47,6 +68,17 @@ export default function FeedList() {
       </div>
 
       {showForm && <FeedPurchaseForm onSaved={() => { setShowForm(false); reload() }} />}
+
+      {editing && (
+        <FeedPurchaseForm
+          key={editing.id}
+          purchase={editing}
+          onCancel={() => setEditing(null)}
+          onSaved={() => { setEditing(null); reload() }}
+        />
+      )}
+
+      {actionError && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-md p-3">{actionError}</div>}
 
       {can('feed.manage') && <ImportExportBar exportEndpoint="/feed/export" importEndpoint="/feed/import" requiresDataSource onImported={reload} />}
 
@@ -80,13 +112,14 @@ export default function FeedList() {
               <th className="px-4 py-2">Remaining</th>
               <th className="px-4 py-2">Cost/Sack</th>
               <th className="px-4 py-2">Total Cost</th>
+              {canManage && <th className="px-4 py-2"></th>}
             </tr>
           </thead>
           <tbody className="divide-y">
             {loading ? (
-              <tr><td colSpan={7} className="px-4 py-6 text-center text-gray-400">Loading…</td></tr>
+              <tr><td colSpan={canManage ? 8 : 7} className="px-4 py-6 text-center text-gray-400">Loading…</td></tr>
             ) : purchases.length === 0 ? (
-              <tr><td colSpan={7} className="px-4 py-6 text-center text-gray-400">No feed purchases match your filters.</td></tr>
+              <tr><td colSpan={canManage ? 8 : 7} className="px-4 py-6 text-center text-gray-400">No feed purchases match your filters.</td></tr>
             ) : (
               purchases.map((p) => (
                 <tr key={p.id} className={p.remaining_quantity_sacks <= 0 ? 'text-gray-400' : ''}>
@@ -95,8 +128,18 @@ export default function FeedList() {
                   <td className="px-4 py-2">{p.supplier ?? '—'}</td>
                   <td className="px-4 py-2">{p.quantity_sacks}</td>
                   <td className="px-4 py-2">{p.remaining_quantity_sacks}</td>
-                  <td className="px-4 py-2">₱{p.cost_per_sack.toLocaleString()}</td>
-                  <td className="px-4 py-2">₱{p.total_cost.toLocaleString()}</td>
+                  <td className="px-4 py-2">{formatPeso(p.cost_per_sack)}</td>
+                  <td className="px-4 py-2">{formatPeso(p.total_cost)}</td>
+                  {canManage && (
+                    <td className="px-4 py-2 whitespace-nowrap text-right">
+                      <button onClick={() => { setShowForm(false); setActionError(null); setEditing(p) }} className="text-indigo-600 hover:underline mr-3">
+                        Edit
+                      </button>
+                      <button onClick={() => handleDelete(p)} className="text-red-600 hover:underline">
+                        Delete
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))
             )}
@@ -109,15 +152,16 @@ export default function FeedList() {
   )
 }
 
-function FeedPurchaseForm({ onSaved }: { onSaved: () => void }) {
+function FeedPurchaseForm({ onSaved, onCancel, purchase }: { onSaved: () => void; onCancel?: () => void; purchase?: FeedPurchase }) {
   const [form, setForm] = useState({
-    feed_type: FEED_TYPES[0] as string,
-    supplier: '',
-    sack_size_kg: '50',
-    quantity_sacks: '',
-    cost_per_sack: '',
-    purchase_date: new Date().toISOString().slice(0, 10),
+    feed_type: purchase?.feed_type ?? (FEED_TYPES[0] as string),
+    supplier: purchase?.supplier ?? '',
+    sack_size_kg: purchase ? String(purchase.sack_size_kg) : '50',
+    quantity_sacks: purchase ? String(purchase.quantity_sacks) : '',
+    cost_per_sack: purchase ? String(purchase.cost_per_sack) : '',
+    purchase_date: purchase ? purchase.purchase_date.slice(0, 10) : toLocalDateString(new Date()),
   })
+  const [formError, setFormError] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string[]>>({})
   const [submitting, setSubmitting] = useState(false)
 
@@ -131,11 +175,14 @@ function FeedPurchaseForm({ onSaved }: { onSaved: () => void }) {
     e.preventDefault()
     setSubmitting(true)
     setErrors({})
+    setFormError(null)
     try {
-      await client.post('/feed', form)
+      if (purchase) await client.put(`/feed/${purchase.id}`, form)
+      else await client.post('/feed', form)
       onSaved()
     } catch (err: any) {
       setErrors(err.response?.data?.errors ?? {})
+      if (!err.response?.data?.errors) setFormError(err.response?.data?.message ?? 'Failed to save purchase.')
     } finally {
       setSubmitting(false)
     }
@@ -143,6 +190,8 @@ function FeedPurchaseForm({ onSaved }: { onSaved: () => void }) {
 
   return (
     <form onSubmit={handleSubmit} className="bg-white shadow-sm rounded-lg p-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {purchase && <h3 className="sm:col-span-3 font-medium text-gray-800">Edit {purchase.feed_type} purchase</h3>}
+      {formError && <div className="sm:col-span-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-md p-3">{formError}</div>}
       <div>
         <label className="block text-xs text-gray-500 mb-1">Feed Type</label>
         <select value={form.feed_type} onChange={(e) => set('feed_type', e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
@@ -170,10 +219,15 @@ function FeedPurchaseForm({ onSaved }: { onSaved: () => void }) {
         <label className="block text-xs text-gray-500 mb-1">Cost per Sack (₱)</label>
         <input type="number" step="0.01" required value={form.cost_per_sack} onChange={(e) => set('cost_per_sack', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" />
       </div>
-      <div>
+      <div className="flex gap-3 items-center">
         <button disabled={submitting} className="px-4 py-2 bg-gray-800 text-white text-sm rounded-md hover:bg-gray-700 disabled:opacity-50">
-          {submitting ? 'Saving…' : 'Save Purchase'}
+          {submitting ? 'Saving…' : purchase ? 'Save Changes' : 'Save Purchase'}
         </button>
+        {onCancel && (
+          <button type="button" onClick={onCancel} className="text-sm text-gray-500 hover:text-gray-800">
+            Cancel
+          </button>
+        )}
       </div>
     </form>
   )

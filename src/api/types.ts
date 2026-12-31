@@ -20,6 +20,8 @@ export interface Batch {
   initial_quantity: number
   current_quantity: number
   mortality_quantity: number
+  sold_quantity?: number
+  remaining_quantity?: number
   age_in_days: number | null
   mortality_rate: number
   latest_average_weight: number | null
@@ -65,6 +67,11 @@ export interface Customer {
   payment_terms: string | null
   active: boolean
   notes: string | null
+  orders_count?: number
+  heads_bought?: number
+  total_spent?: number
+  balance?: number
+  last_order_date?: string | null
 }
 
 export const CUSTOMER_TYPES = [
@@ -114,7 +121,7 @@ export interface Expense {
 }
 
 export const EXPENSE_CATEGORIES = [
-  'Chicks', 'Feed', 'Medicine', 'Vaccination', 'Farm repair', 'Equipment',
+  'Chicks', 'Feed', 'Medicine', 'Farm repair', 'Equipment',
   'Transportation', 'Packaging', 'Utilities', 'Construction', 'Labor', 'Other',
 ] as const
 
@@ -135,7 +142,7 @@ export interface ReorderForecast {
   status: 'Overdue' | 'Due Soon' | 'On Track'
 }
 
-export const HEALTH_EVENT_TYPES = ['Vaccination', 'Medication', 'Vitamins', 'Treatment', 'Veterinary Visit', 'Other'] as const
+export const HEALTH_EVENT_TYPES = ['Vitamins', 'Medication', 'Treatment', 'Veterinary Visit', 'Other'] as const
 
 export interface FeedPurchase {
   id: number
@@ -169,10 +176,11 @@ export interface InventoryItem {
   unit_cost: number
   supplier: string | null
   location: string | null
+  notes: string | null
   is_low_stock?: boolean
 }
 
-export const INVENTORY_CATEGORIES = ['Medicine', 'Vaccines', 'Cleaning Supplies', 'Farm Equipment', 'Packaging', 'Other'] as const
+export const INVENTORY_CATEGORIES = ['Medicine', 'Vitamins', 'Cleaning Supplies', 'Farm Equipment', 'Packaging', 'Other'] as const
 
 export interface InventoryTransaction {
   id: number
@@ -210,6 +218,79 @@ export interface DashboardData {
   near_market_age_batches: Batch[]
   active_batches: Batch[]
   reorder_forecast: ReorderForecast[]
+  forecast: ForecastSummary
+  investment?: InvestmentSummary
+}
+
+export interface InvestmentSummary {
+  construction_budget: number | null
+  construction_spent: number
+  construction_entries: number
+  construction_started: string | null
+  budget_used_pct: number | null
+  budget_remaining: number | null
+  investment_target: number
+  target_basis: 'budget' | 'actual_spend'
+  revenue_to_date: number
+  operating_expenses_to_date: number
+  operating_profit_to_date: number
+  recovered: number
+  remaining_to_recover: number
+  recovered_pct: number
+  roi_pct: number
+  is_paid_back: boolean
+  avg_monthly_profit_6m: number
+  months_to_payback: number | null
+  est_payback_date: string | null
+}
+
+export type ForecastDirection = 'up' | 'down' | 'flat'
+
+export interface ForecastCard {
+  key: string
+  label: string
+  sub: string
+  value: number
+  previous_value: number
+  pct_change: number
+  direction: ForecastDirection
+  format: 'money' | 'number' | 'percent'
+}
+
+export interface BatchForecast {
+  batch_id: number
+  batch_code: string
+  status: string
+  age_days: number | null
+  days_to_market: number
+  est_market_date: string | null
+  current_quantity: number
+  current_weight_kg: number
+  projected_weight_kg: number
+  current_value: number
+  projected_value: number
+  growth_pct: number
+  growth_direction: ForecastDirection
+}
+
+export interface FlockValue {
+  current_value: number
+  projected_harvest_value: number
+}
+
+export interface ForecastAssumptions {
+  target_market_age_days: number
+  target_average_weight_kg: number
+  live_price_per_kg: number
+}
+
+export interface ForecastSummary {
+  generated_at: string
+  window_days: number
+  cards: ForecastCard[]
+  flock: FlockValue
+  batch_forecasts: BatchForecast[]
+  assumptions: ForecastAssumptions
 }
 
 export interface TrendPoint {

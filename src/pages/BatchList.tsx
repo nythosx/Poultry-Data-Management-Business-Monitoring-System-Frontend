@@ -9,6 +9,8 @@ import { useSelection } from '../hooks/useSelection'
 import Pagination from '../components/Pagination'
 import BulkActionsBar from '../components/BulkActionsBar'
 import ImportExportBar from '../components/ImportExportBar'
+import { formatPeso } from '../utils/currency'
+import { useBatchHealth } from '../hooks/useBatchHealth'
 
 export default function BatchList() {
   const { can } = useAuth()
@@ -20,6 +22,7 @@ export default function BatchList() {
   const [loading, setLoading] = useState(true)
   const debouncedSearch = useDebouncedValue(search)
   const { selected, toggle, toggleAll, clear, isSelected } = useSelection()
+  const health = useBatchHealth()
 
   useEffect(() => setPage(1), [status, debouncedSearch])
 
@@ -93,19 +96,25 @@ export default function BatchList() {
               <th className="px-4 py-2">Batch Code</th>
               <th className="px-4 py-2">Status</th>
               <th className="px-4 py-2">Age</th>
-              <th className="px-4 py-2">Alive</th>
-              <th className="px-4 py-2">Mortality %</th>
-              <th className="px-4 py-2">FCR</th>
-              <th className="px-4 py-2">Margin</th>
+              <th className="px-4 py-2">Ready</th>
+              <th className="px-4 py-2 text-right">Alive</th>
+              <th className="px-4 py-2 text-right">Sold</th>
+              <th className="px-4 py-2 text-right">Heads left</th>
+              <th className="px-4 py-2 text-right">Mortality</th>
+              <th className="px-4 py-2 text-right">Sales</th>
+              <th className="px-4 py-2 text-right">Cost so far</th>
+              <th className="px-4 py-2 text-right" title="Sales + heads left at your average price − cost so far − feed still needed">Est. profit</th>
             </tr>
           </thead>
           <tbody className="divide-y">
             {loading ? (
-              <tr><td colSpan={8} className="px-4 py-6 text-center text-gray-400">Loading…</td></tr>
+              <tr><td colSpan={12} className="px-4 py-6 text-center text-gray-400">Loading…</td></tr>
             ) : batches.length === 0 ? (
-              <tr><td colSpan={8} className="px-4 py-6 text-center text-gray-400">No batches match your filters.</td></tr>
+              <tr><td colSpan={12} className="px-4 py-6 text-center text-gray-400">No batches match your filters.</td></tr>
             ) : (
-              batches.map((b) => (
+              batches.map((b) => {
+                const h = health?.get(b.id)
+                return (
                 <tr key={b.id} className={isSelected(b.id) ? 'bg-indigo-50' : ''}>
                   {canManage && (
                     <td className="px-4 py-2">
@@ -117,14 +126,26 @@ export default function BatchList() {
                   </td>
                   <td className="px-4 py-2">{b.status}</td>
                   <td className="px-4 py-2">{b.age_in_days ?? '—'}</td>
-                  <td className="px-4 py-2">{b.current_quantity.toLocaleString()}</td>
-                  <td className="px-4 py-2">{b.mortality_rate}%</td>
-                  <td className="px-4 py-2">{b.fcr > 0 ? b.fcr : '—'}</td>
-                  <td className={`px-4 py-2 ${b.gross_margin < 0 ? 'text-red-600' : 'text-green-600'}`}>
-                    ₱{b.gross_margin.toLocaleString()}
+                  <td className="px-4 py-2 whitespace-nowrap">
+                    {h?.market_date ?? '—'}
+                    {h && h.days_to_market !== null && h.heads_left > 0 && (
+                      <div className={`text-xs ${h.days_to_market <= 0 ? 'text-orange-600' : 'text-gray-400'}`}>
+                        {h.days_to_market > 0 ? `in ${h.days_to_market} days` : 'ready now'}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-4 py-2 text-right">{b.current_quantity.toLocaleString()}</td>
+                  <td className="px-4 py-2 text-right">{(b.sold_quantity ?? h?.sold ?? 0).toLocaleString()}</td>
+                  <td className="px-4 py-2 text-right font-semibold">{(b.remaining_quantity ?? h?.heads_left ?? b.current_quantity).toLocaleString()}</td>
+                  <td className={`px-4 py-2 text-right ${b.mortality_rate > 5 ? 'text-red-600' : ''}`}>{b.mortality_rate}%</td>
+                  <td className="px-4 py-2 text-right">{formatPeso(h?.revenue ?? b.total_revenue)}</td>
+                  <td className="px-4 py-2 text-right">{h ? formatPeso(h.cost_to_date) : '—'}</td>
+                  <td className={`px-4 py-2 text-right font-medium ${h && h.projected_profit < 0 ? 'text-red-600' : 'text-green-700'}`}>
+                    {h ? formatPeso(h.projected_profit) : '—'}
                   </td>
                 </tr>
-              ))
+                )
+              })
             )}
           </tbody>
         </table>

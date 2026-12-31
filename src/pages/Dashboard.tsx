@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import client from '../api/client'
 import type { DashboardData } from '../api/types'
+import DashboardInsights from '../components/DashboardInsights'
+import FarmHealth from '../components/FarmHealth'
+import ForecastCards from '../components/ForecastCards'
+import InvestmentCard from '../components/InvestmentCard'
 import TrendsChart from '../components/TrendsChart'
 
 export default function Dashboard() {
@@ -15,6 +19,11 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
+      <FarmHealth />
+
+      <DashboardInsights />
+
+      <h2 className="text-lg font-semibold text-gray-800 pt-2">Flock</h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Stat label="Active Batches" value={data.active_batch_count} />
         <Stat label="Total Live Birds" value={data.total_live_birds.toLocaleString()} />
@@ -26,6 +35,25 @@ export default function Dashboard() {
         />
         <Stat label="Approaching Market Age" value={data.near_market_age_batches.length} />
       </div>
+
+      {data.investment && <InvestmentCard data={data.investment} />}
+
+      {data.forecast && data.forecast.cards.length > 0 && (
+        <div className="bg-white shadow-sm rounded-lg p-5">
+          <div className="flex justify-between items-center mb-4">
+            <div>
+              <h3 className="font-medium text-gray-800">Market Forecast</h3>
+              <p className="text-xs text-gray-400 mt-0.5">
+                Estimates based on recorded sales, pending orders, active flock and farm planning defaults.
+              </p>
+            </div>
+            <Link to="/reports" className="text-sm text-indigo-600 hover:underline">
+              Reports →
+            </Link>
+          </div>
+          <ForecastCards cards={data.forecast.cards} />
+        </div>
+      )}
 
       {data.near_market_age_batches.length > 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
@@ -90,13 +118,15 @@ export default function Dashboard() {
               <th className="px-4 py-2">Status</th>
               <th className="px-4 py-2">Age</th>
               <th className="px-4 py-2">Alive</th>
+              <th className="px-4 py-2">Sold</th>
+              <th className="px-4 py-2">Remaining</th>
               <th className="px-4 py-2">Mortality %</th>
             </tr>
           </thead>
           <tbody className="divide-y">
             {data.active_batches.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-gray-400">
+                <td colSpan={7} className="px-4 py-6 text-center text-gray-400">
                   No active batches yet.
                 </td>
               </tr>
@@ -111,6 +141,8 @@ export default function Dashboard() {
                   <td className="px-4 py-2">{b.status}</td>
                   <td className="px-4 py-2">{b.age_in_days ?? '—'}</td>
                   <td className="px-4 py-2">{b.current_quantity.toLocaleString()}</td>
+                  <td className="px-4 py-2">{(b.sold_quantity ?? 0).toLocaleString()}</td>
+                  <td className="px-4 py-2 font-semibold">{(b.remaining_quantity ?? b.current_quantity).toLocaleString()}</td>
                   <td className="px-4 py-2">{b.mortality_rate}%</td>
                 </tr>
               ))

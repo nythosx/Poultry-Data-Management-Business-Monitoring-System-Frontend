@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import client from '../api/client'
-import type { Customer, Paginated } from '../api/types'
+import type { Batch, Customer, Paginated } from '../api/types'
 import { PRODUCT_TYPES, ORDER_STATUSES, PAYMENT_STATUSES } from '../api/types'
 import SearchableSelect from './SearchableSelect'
+import { toLocalDateString } from '../utils/date'
 
 export interface OrderFormValues {
   customer_id: string
+  batch_id: string
   order_date: string
   product_type: string
   quantity: string
@@ -18,7 +20,8 @@ export interface OrderFormValues {
 
 export const emptyOrderForm: OrderFormValues = {
   customer_id: '',
-  order_date: new Date().toISOString().slice(0, 10),
+  batch_id: '',
+  order_date: toLocalDateString(new Date()),
   product_type: PRODUCT_TYPES[0],
   quantity: '',
   actual_weight_kg: '',
@@ -38,12 +41,14 @@ export default function OrderForm({
   onSubmit: (values: OrderFormValues) => Promise<void>
 }) {
   const [customers, setCustomers] = useState<Customer[]>([])
+  const [batches, setBatches] = useState<Batch[]>([])
   const [form, setForm] = useState<OrderFormValues>(initial)
   const [errors, setErrors] = useState<Record<string, string[]>>({})
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     client.get<Paginated<Customer>>('/customers', { params: { per_page: 200 } }).then((res) => setCustomers(res.data.data))
+    client.get<Paginated<Batch>>('/batches', { params: { per_page: 200 } }).then((res) => setBatches(res.data.data))
   }, [])
 
   function set<K extends keyof OrderFormValues>(key: K, value: string) {
@@ -74,6 +79,17 @@ export default function OrderForm({
           getValue={(c) => String(c.id)}
           getLabel={(c) => c.display_name}
           placeholder="Type to search customers…"
+          className="w-full rounded-md border-gray-300 text-sm"
+        />
+      </Field>
+      <Field label="Batch" error={errors.batch_id}>
+        <SearchableSelect
+          value={form.batch_id}
+          onChange={(v) => set('batch_id', v)}
+          options={batches}
+          getValue={(b) => String(b.id)}
+          getLabel={(b) => b.batch_code}
+          placeholder="Optional — leave blank to bill without a batch"
           className="w-full rounded-md border-gray-300 text-sm"
         />
       </Field>

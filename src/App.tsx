@@ -23,6 +23,7 @@ import InventoryDetail from './pages/InventoryDetail'
 import Settings from './pages/Settings'
 import AuditLog from './pages/AuditLog'
 import Reports from './pages/Reports'
+import Partners from './pages/Partners'
 
 export default function App() {
   return (
@@ -57,6 +58,7 @@ export default function App() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/audit-log" element={<AuditLog />} />
             <Route path="/reports" element={<Reports />} />
+            <Route path="/partners" element={<Partners />} />
           </Route>
         </Routes>
       </BrowserRouter>

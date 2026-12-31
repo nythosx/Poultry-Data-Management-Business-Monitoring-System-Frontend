@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import client from '../api/client'
 import type { Customer, Order, ReorderForecast } from '../api/types'
 import { useAuth } from '../context/AuthContext'
+import { formatPeso } from '../utils/currency'
 
 export default function CustomerDetail() {
   const { id } = useParams()
@@ -85,7 +86,7 @@ export default function CustomerDetail() {
                   <td className="px-4 py-2"><Link to={`/orders/${o.id}`} className="text-indigo-600 hover:underline">{o.order_number}</Link></td>
                   <td className="px-4 py-2">{o.order_date}</td>
                   <td className="px-4 py-2">{o.product_type}</td>
-                  <td className="px-4 py-2">₱{o.total_amount.toLocaleString()}</td>
+                  <td className="px-4 py-2">{formatPeso(o.total_amount)}</td>
                   <td className="px-4 py-2">{o.status}</td>
                 </tr>
               ))

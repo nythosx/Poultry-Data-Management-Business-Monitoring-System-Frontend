@@ -40,6 +40,7 @@ export default function OrderDetail() {
         <div><span className="text-gray-500">Order Date:</span> {order.order_date}</div>
         <div><span className="text-gray-500">Requested Delivery:</span> {order.requested_delivery_date ?? '—'}</div>
         <div><span className="text-gray-500">Product:</span> {order.product_type} × {order.quantity}</div>
+        {order.actual_weight_kg !== null && <div><span className="text-gray-500">Actual Weight:</span> {order.actual_weight_kg} kg</div>}
         <div><span className="text-gray-500">Weight used for revenue:</span> {order.billable_weight} kg @ ₱{order.price_per_kg.toLocaleString()}/kg</div>
         {order.dressed_yield !== null && <div><span className="text-gray-500">Dressed Yield:</span> {order.dressed_yield}%</div>}
         <div><span className="text-gray-500">Data Source:</span> {order.data_source}</div>

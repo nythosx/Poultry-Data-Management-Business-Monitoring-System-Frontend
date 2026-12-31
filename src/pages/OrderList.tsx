@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import client from '../api/client'
-import type { Order, Paginated } from '../api/types'
+import type { Batch, Order, Paginated } from '../api/types'
 import { ORDER_STATUSES, PAYMENT_STATUSES } from '../api/types'
 import { useAuth } from '../context/AuthContext'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
@@ -9,6 +9,9 @@ import { useSelection } from '../hooks/useSelection'
 import Pagination from '../components/Pagination'
 import BulkActionsBar from '../components/BulkActionsBar'
 import ImportExportBar from '../components/ImportExportBar'
+import { formatPeso } from '../utils/currency'
+
+const isWholeBird = (product: string) => ['Live Chicken', 'Dressed Chicken', 'Chicken Cuts'].includes(product)
 
 export default function OrderList() {
   const { can } = useAuth()
@@ -17,18 +20,30 @@ export default function OrderList() {
   const [status, setStatus] = useState('')
   const [paymentStatus, setPaymentStatus] = useState('')
   const [search, setSearch] = useState('')
+  const [batchId, setBatchId] = useState('')
+  const [batches, setBatches] = useState<Batch[]>([])
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const debouncedSearch = useDebouncedValue(search)
   const { selected, toggle, toggleAll, clear, isSelected } = useSelection()
 
-  useEffect(() => setPage(1), [status, paymentStatus, debouncedSearch])
+  useEffect(() => setPage(1), [status, paymentStatus, batchId, debouncedSearch])
+
+  useEffect(() => {
+    client.get<Paginated<Batch>>('/batches', { params: { per_page: 200 } }).then((res) => setBatches(res.data.data))
+  }, [])
 
   function reload() {
     setLoading(true)
     client
       .get<Paginated<Order>>('/orders', {
-        params: { status: status || undefined, payment_status: paymentStatus || undefined, search: debouncedSearch || undefined, page },
+        params: {
+          status: status || undefined,
+          payment_status: paymentStatus || undefined,
+          batch_id: batchId || undefined,
+          search: debouncedSearch || undefined,
+          page,
+        },
       })
       .then((res) => {
         setOrders(res.data.data)
@@ -37,7 +52,7 @@ export default function OrderList() {
       .finally(() => setLoading(false))
   }
 
-  useEffect(reload, [status, paymentStatus, debouncedSearch, page])
+  useEffect(reload, [status, paymentStatus, batchId, debouncedSearch, page])
 
   const canManage = can('orders.manage')
 
@@ -57,7 +72,7 @@ export default function OrderList() {
       <div className="flex gap-3 items-end bg-white p-4 rounded-lg shadow-sm flex-wrap">
         <div>
           <label className="block text-xs text-gray-500 mb-1">Search</label>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} className="rounded-md border-gray-300 text-sm" placeholder="Order #, customer..." />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} className="rounded-md border-gray-300 text-sm" placeholder="Order #, customer, batch..." />
         </div>
         <div>
           <label className="block text-xs text-gray-500 mb-1">Status</label>
@@ -73,8 +88,16 @@ export default function OrderList() {
             {PAYMENT_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         </div>
-        {(status || paymentStatus || search) && (
-          <button onClick={() => { setStatus(''); setPaymentStatus(''); setSearch('') }} className="px-3 py-2 text-sm text-gray-500 hover:text-gray-800">
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Batch</label>
+          <select value={batchId} onChange={(e) => setBatchId(e.target.value)} className="rounded-md border-gray-300 text-sm">
+            <option value="">All batches</option>
+            {batches.map((b) => <option key={b.id} value={String(b.id)}>{b.batch_code}</option>)}
+            <option value="none">No batch</option>
+          </select>
+        </div>
+        {(status || paymentStatus || batchId || search) && (
+          <button onClick={() => { setStatus(''); setPaymentStatus(''); setBatchId(''); setSearch('') }} className="px-3 py-2 text-sm text-gray-500 hover:text-gray-800">
             Clear
           </button>
         )}
@@ -84,7 +107,7 @@ export default function OrderList() {
         <BulkActionsBar endpoint="/orders/bulk" selectedIds={[...selected]} label="order(s)" onDone={() => { clear(); reload() }} />
       )}
 
-      <div className="bg-white shadow-sm rounded-lg overflow-hidden">
+      <div className="bg-white shadow-sm rounded-lg overflow-x-auto">
         <table className="min-w-full text-sm">
           <thead className="bg-gray-50 text-gray-500 text-left">
             <tr>
@@ -95,7 +118,12 @@ export default function OrderList() {
               )}
               <th className="px-4 py-2">Order #</th>
               <th className="px-4 py-2">Customer</th>
+              <th className="px-4 py-2">Batch</th>
               <th className="px-4 py-2">Date</th>
+              <th className="px-4 py-2">Product</th>
+              <th className="px-4 py-2 text-right">Heads</th>
+              <th className="px-4 py-2 text-right">Kg</th>
+              <th className="px-4 py-2 text-right">₱/kg</th>
               <th className="px-4 py-2">Amount</th>
               <th className="px-4 py-2">Balance</th>
               <th className="px-4 py-2">Status</th>
@@ -104,9 +132,9 @@ export default function OrderList() {
           </thead>
           <tbody className="divide-y">
             {loading ? (
-              <tr><td colSpan={8} className="px-4 py-6 text-center text-gray-400">Loading…</td></tr>
+              <tr><td colSpan={13} className="px-4 py-6 text-center text-gray-400">Loading…</td></tr>
             ) : orders.length === 0 ? (
-              <tr><td colSpan={8} className="px-4 py-6 text-center text-gray-400">No orders match your filters.</td></tr>
+              <tr><td colSpan={13} className="px-4 py-6 text-center text-gray-400">No orders match your filters.</td></tr>
             ) : (
               orders.map((o) => (
                 <tr key={o.id} className={isSelected(o.id) ? 'bg-indigo-50' : ''}>
@@ -116,10 +144,39 @@ export default function OrderList() {
                     </td>
                   )}
                   <td className="px-4 py-2"><Link to={`/orders/${o.id}`} className="text-indigo-600 hover:underline">{o.order_number}</Link></td>
-                  <td className="px-4 py-2">{o.customer.display_name}</td>
-                  <td className="px-4 py-2">{o.order_date}</td>
-                  <td className="px-4 py-2">₱{o.total_amount.toLocaleString()}</td>
-                  <td className="px-4 py-2">₱{o.balance.toLocaleString()}</td>
+                  <td className="px-4 py-2">
+                    {o.customer.business_name === 'Personal use' ? (
+                      <div>
+                        <div>{o.customer.contact_person === 'Hati-hati' ? 'All partners' : o.customer.contact_person}</div>
+                        <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[11px] bg-sky-50 text-sky-700">Personal use · not a sale</span>
+                      </div>
+                    ) : (
+                      o.customer.display_name
+                    )}
+                  </td>
+                  <td className="px-4 py-2">
+                    {o.batch_id && o.batch_code ? (
+                      <Link to={`/batches/${o.batch_id}`} className="text-indigo-600 hover:underline">{o.batch_code}</Link>
+                    ) : (
+                      <span className="text-gray-400">—</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-2 whitespace-nowrap">{o.order_date}</td>
+                  <td className="px-4 py-2">
+                    {isWholeBird(o.product_type) ? (
+                      <span className="whitespace-nowrap">{o.product_type}</span>
+                    ) : (
+                      <div>
+                        <div className="text-gray-800">{o.notes || o.product_type}</div>
+                        <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[11px] bg-amber-50 text-amber-700">By-product · not counted as heads</span>
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-4 py-2 text-right">{isWholeBird(o.product_type) ? o.quantity : <span className="text-gray-400">—</span>}</td>
+                  <td className="px-4 py-2 text-right">{o.billable_weight ? o.billable_weight : '—'}</td>
+                  <td className="px-4 py-2 text-right">{o.price_per_kg && o.billable_weight ? formatPeso(o.price_per_kg) : '—'}</td>
+                  <td className="px-4 py-2 font-medium">{formatPeso(o.total_amount)}</td>
+                  <td className="px-4 py-2">{formatPeso(o.balance)}</td>
                   <td className="px-4 py-2">
                     <span className="inline-block px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-700">{o.status}</span>
                   </td>
@@ -132,6 +189,20 @@ export default function OrderList() {
               ))
             )}
           </tbody>
+          {orders.length > 0 && (
+            <tfoot className="bg-gray-50 text-gray-700 font-medium border-t">
+              <tr>
+                <td className="px-4 py-2" colSpan={canManage ? 5 : 4}>This page ({orders.length} orders)</td>
+                <td className="px-4 py-2" />
+                <td className="px-4 py-2 text-right">{orders.reduce((s, o) => s + (isWholeBird(o.product_type) ? Number(o.quantity || 0) : 0), 0).toLocaleString()}</td>
+                <td className="px-4 py-2 text-right">{Math.round(orders.reduce((s, o) => s + Number(o.billable_weight || 0), 0) * 100) / 100}</td>
+                <td className="px-4 py-2" />
+                <td className="px-4 py-2">{formatPeso(orders.reduce((s, o) => s + Number(o.total_amount || 0), 0))}</td>
+                <td className="px-4 py-2">{formatPeso(orders.reduce((s, o) => s + Number(o.balance || 0), 0))}</td>
+                <td className="px-4 py-2" colSpan={2} />
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
 

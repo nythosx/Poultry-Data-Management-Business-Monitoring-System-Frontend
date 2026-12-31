@@ -8,6 +8,7 @@ import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useDistinctValues } from '../hooks/useDistinctValues'
 import Pagination from '../components/Pagination'
 import SuggestInput from '../components/SuggestInput'
+import { formatPeso } from '../utils/currency'
 
 export default function InventoryList() {
   const { can } = useAuth()
@@ -101,7 +102,7 @@ export default function InventoryList() {
                     <td className="px-4 py-2">{item.category}</td>
                     <td className={`px-4 py-2 ${low ? 'text-red-600 font-medium' : ''}`}>{item.quantity} {item.unit}</td>
                     <td className="px-4 py-2">{item.minimum_stock} {item.unit}</td>
-                    <td className="px-4 py-2">₱{item.unit_cost.toLocaleString()}</td>
+                    <td className="px-4 py-2">{formatPeso(item.unit_cost)}</td>
                   </tr>
                 )
               })

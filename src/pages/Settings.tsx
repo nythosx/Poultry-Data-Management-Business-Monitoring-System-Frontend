@@ -54,13 +54,27 @@ export default function Settings() {
               {items.map((s) => (
                 <div key={s.key}>
                   <label className="block text-sm text-gray-600 mb-1">{s.label ?? s.key}</label>
+                  {s.type === 'boolean' ? (
+                    <select
+                      value={['1', 'true', 'on', 'yes'].includes(String(values[s.key] ?? '').toLowerCase()) ? '1' : '0'}
+                      onChange={(e) => setValues((v) => ({ ...v, [s.key]: e.target.value }))}
+                      className="w-full rounded-md border-gray-300 text-sm"
+                      disabled={!can('settings.manage')}
+                    >
+                      <option value="1">On</option>
+                      <option value="0">Off</option>
+                    </select>
+                  ) : (
                   <input
                     type={s.type === 'decimal' || s.type === 'integer' ? 'number' : 'text'}
+                    step={s.type === 'decimal' ? 'any' : undefined}
                     value={values[s.key] ?? ''}
                     onChange={(e) => setValues((v) => ({ ...v, [s.key]: e.target.value }))}
                     className="w-full rounded-md border-gray-300 text-sm"
                     disabled={!can('settings.manage')}
                   />
+                  )}
+                  {s.description && <p className="mt-1 text-xs text-gray-400">{s.description}</p>}
                 </div>
               ))}
             </div>

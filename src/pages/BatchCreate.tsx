@@ -5,13 +5,14 @@ import type { Batch } from '../api/types'
 import { BATCH_STATUSES } from '../api/types'
 import { useDistinctValues } from '../hooks/useDistinctValues'
 import SuggestInput from '../components/SuggestInput'
+import { toLocalDateString } from '../utils/date'
 
 export default function BatchCreate() {
   const navigate = useNavigate()
   const [form, setForm] = useState({
     batch_code: '',
     status: 'Planned',
-    received_date: '',
+    received_date: toLocalDateString(new Date()),
     initial_quantity: '',
     breed_strain: '',
     supplier: '',

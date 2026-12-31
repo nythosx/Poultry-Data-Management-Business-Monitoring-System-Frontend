@@ -12,6 +12,7 @@ const navItems = [
   { to: '/orders', label: 'Orders', permission: 'orders.view' },
   { to: '/expenses', label: 'Expenses', permission: 'expenses.view' },
   { to: '/reports', label: 'Reports', permission: 'reports.view' },
+  { to: '/partners', label: 'Partners', permission: 'capital.view' },
 ]
 
 const accountItems = [

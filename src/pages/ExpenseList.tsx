@@ -10,11 +10,14 @@ import Pagination from '../components/Pagination'
 import BulkActionsBar from '../components/BulkActionsBar'
 import ImportExportBar from '../components/ImportExportBar'
 import SuggestInput from '../components/SuggestInput'
+import { formatPeso } from '../utils/currency'
+import { toLocalDateString } from '../utils/date'
 
 export default function ExpenseList() {
   const { can } = useAuth()
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, total: 0 })
+  const [summary, setSummary] = useState<{ total: number; first_date: string | null; last_date: string | null } | null>(null)
   const [category, setCategory] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -28,10 +31,11 @@ export default function ExpenseList() {
   function reload() {
     setLoading(true)
     client
-      .get<Paginated<Expense>>('/expenses', { params: { category: category || undefined, search: debouncedSearch || undefined, page } })
+      .get<Paginated<Expense> & { summary?: { total: number; first_date: string | null; last_date: string | null } }>('/expenses', { params: { category: category || undefined, search: debouncedSearch || undefined, page } })
       .then((res) => {
         setExpenses(res.data.data)
         setMeta(res.data.meta)
+        setSummary(res.data.summary ?? null)
       })
       .finally(() => setLoading(false))
   }
@@ -78,7 +82,20 @@ export default function ExpenseList() {
         <BulkActionsBar endpoint="/expenses/bulk" selectedIds={[...selected]} label="expense(s)" onDone={() => { clear(); reload() }} />
       )}
 
-      <div className="bg-white shadow-sm rounded-lg overflow-hidden">
+      {summary && (
+        <div className="bg-white shadow-sm rounded-lg p-4 flex flex-wrap gap-x-8 gap-y-2 items-baseline">
+          <div>
+            <div className="text-xs text-gray-500">{category || search ? 'Total of filtered expenses' : 'Total expenses'}</div>
+            <div className="text-2xl font-semibold text-gray-900">{formatPeso(summary.total)}</div>
+          </div>
+          <div className="text-sm text-gray-500">
+            {meta.total} record{meta.total === 1 ? '' : 's'}
+            {summary.first_date && ` · ${summary.first_date} to ${summary.last_date}`}
+          </div>
+        </div>
+      )}
+
+      <div className="bg-white shadow-sm rounded-lg overflow-x-auto">
         <table className="min-w-full text-sm">
           <thead className="bg-gray-50 text-gray-500 text-left">
             <tr>
@@ -111,7 +128,7 @@ export default function ExpenseList() {
                   <td className="px-4 py-2">{e.category}</td>
                   <td className="px-4 py-2">{e.description}</td>
                   <td className="px-4 py-2">{e.batch?.batch_code ?? 'General'}</td>
-                  <td className="px-4 py-2">₱{e.amount.toLocaleString()}</td>
+                  <td className="px-4 py-2">{formatPeso(e.amount)}</td>
                 </tr>
               ))
             )}
@@ -126,7 +143,7 @@ export default function ExpenseList() {
 
 function ExpenseForm({ onSaved }: { onSaved: () => void }) {
   const [form, setForm] = useState({
-    date: new Date().toISOString().slice(0, 10),
+    date: toLocalDateString(new Date()),
     category: EXPENSE_CATEGORIES[0] as string,
     description: '',
     amount: '',

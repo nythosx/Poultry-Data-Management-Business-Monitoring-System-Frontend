@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import client from '../api/client'
 import type { TrendsData } from '../api/types'
+import { toLocalDateString } from '../utils/date'
 
 type MetricKey = 'revenue' | 'expenses' | 'profit' | 'feed_cost' | 'orders_count'
 
@@ -18,8 +19,8 @@ type RangePreset = (typeof RANGE_PRESETS)[number]
 
 function presetToRange(preset: RangePreset, customFrom: string, customTo: string): { from: string; to: string } {
   const today = new Date()
-  const toStr = today.toISOString().slice(0, 10)
-  const iso = (d: Date) => d.toISOString().slice(0, 10)
+  const toStr = toLocalDateString(today)
+  const iso = (d: Date) => toLocalDateString(d)
 
   switch (preset) {
     case 'This Month': {
